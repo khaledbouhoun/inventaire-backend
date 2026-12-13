@@ -56,6 +56,7 @@ Route::middleware('api.key')->group(function () {
         Route::get('/', [UserController::class, 'index']);
         Route::post('/register', [UserController::class, 'register']);
         Route::post('/update', [UserController::class, 'updateuser']);
+        Route::delete('/{usr_no}', [UserController::class, 'destroy'])->whereNumber('usr_no');
       });
     });
 

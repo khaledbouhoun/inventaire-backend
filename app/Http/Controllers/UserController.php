@@ -206,6 +206,52 @@ class UserController extends Controller
         ]);
     }
 
+    // ---------------------------------------------------------------------
+    // DELETE USER (administrators)
+    // ---------------------------------------------------------------------
+    // Refused (nothing deleted) when:
+    //  - it is the administrator's own account (409 self_delete),
+    //  - it is the last administrator (409 last_admin),
+    //  - the employee still has inventory lines or QR records (409 in_use):
+    //    gestqr cascades on users, so deleting would silently erase them.
+    // Otherwise the user's tokens are revoked and the row is deleted.
+    public function destroy(Request $request, $usr_no)
+    {
+        $user = User::find($usr_no);
+        if (!$user) {
+            return response()->json(['message' => 'User not found'], 404);
+        }
+
+        $actor = $this->actor($request);
+        if ($actor && (int) $actor->getKey() === (int) $user->getKey()) {
+            return response()->json([
+                'status' => 'error',
+                'code' => 'self_delete',
+                'message' => 'You cannot delete your own account. Nothing was deleted.',
+            ], 409);
+        }
+
+        if ($user->isAdmin() && User::where('usr_role', User::ROLE_ADMIN)->count() <= 1) {
+            return response()->json([
+                'status' => 'error',
+                'code' => 'last_admin',
+                'message' => 'This is the last administrator. Nothing was deleted.',
+            ], 409);
+        }
+
+        if ($inUse = $this->refusalIfInUse('user', ['invontaie' => 'inv_usr_no', 'gestqr' => 'gqr_usr_no'], $user->getKey())) {
+            return $inUse;
+        }
+
+        $user->tokens()->delete();
+        $user->delete();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'User deleted successfully',
+        ]);
+    }
+
     private function present(User $u): array
     {
         return [
