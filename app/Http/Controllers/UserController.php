@@ -189,6 +189,15 @@ class UserController extends Controller
 
         $roleChanged = false;
         if ($request->filled('usr_role') && $this->actorIsAdmin($request) && $request->usr_role !== $user->usr_role) {
+            // Never demote the last administrator: nobody could log in to
+            // the Windows back office any more.
+            if ($user->isAdmin() && User::where('usr_role', User::ROLE_ADMIN)->count() <= 1) {
+                return response()->json([
+                    'status' => 'error',
+                    'code' => 'last_admin',
+                    'message' => 'This is the last administrator. Nothing was changed.',
+                ], 409);
+            }
             $user->usr_role = $request->usr_role;
             $roleChanged = true;
         }
