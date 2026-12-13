@@ -77,11 +77,17 @@ class ProductController extends Controller
         }
 
         $total = DB::table('products')->count();
-        $products = $this->castProducts(
-            DB::table('products')
-                ->select($this->columns())
-                ->skip($offset)->take($limit)->get()
-        );
+        $query = DB::table('products')->select($this->columns());
+        // Optional sort for the Windows product table (click on a column
+        // header). Only listed columns are accepted; without `sort` the order
+        // stays as before, so older builds are unchanged.
+        $sortable = ['prd_no', 'prd_nom', 'prd_qte', 'prd_barcode'];
+        $sort = $request->query('sort');
+        if (is_string($sort) && in_array($sort, $sortable, true) && in_array($sort, $this->columns(), true)) {
+            $dir = strtolower((string) $request->query('dir', 'asc')) === 'desc' ? 'desc' : 'asc';
+            $query->orderBy($sort, $dir)->orderBy('prd_no', $dir);
+        }
+        $products = $this->castProducts($query->skip($offset)->take($limit)->get());
 
         return response()->json([
             'data' => $products,
